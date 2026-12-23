@@ -31,10 +31,10 @@ from modules.personal_profile import (
     check_personal_risk
 )
 
-from modules.product_comparison import compare_products
 from modules.nutrition_analyzer import (
     extract_nutrition,
-    analyze_health_conditions
+    analyze_health_conditions,
+    calculate_serving_values
 )
 
 from utils.history import save_history, load_history
