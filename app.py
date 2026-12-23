@@ -5,8 +5,7 @@ import uuid
 from datetime import datetime
 from PIL import Image
 
-from modules.ocr_engine import extract_text
-
+# OCR module will be loaded only when required
 from modules.text_cleaner import (
     clean_text,
     extract_ingredients,
