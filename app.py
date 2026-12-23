@@ -4,30 +4,14 @@ import pandas as pd
 import uuid
 from datetime import datetime
 from PIL import Image
+
 from modules.nutrition_analyzer import (
     extract_nutrition,
     analyze_health_conditions
 )
-# OCR module will be loaded only when required
-from modules.text_cleaner import (
-    clean_text,
-    extract_ingredients,
-    extract_contains_statements,
-    extract_precautionary_statements
-)
 
-from modules.allergen_detector import (
-    detect_allergens,
-    get_allergen_evidence
-)
-
-from modules.personal_profile import (
-    create_profile,
-    check_personal_risk
-)
-
+from modules.text_cleaner import clean_text
 from modules.product_comparison import compare_products
-
 from utils.history import save_history, load_history
 
 
@@ -49,7 +33,6 @@ st.set_page_config(
 
 st.markdown("""
 <style>
-
 .stApp {
     background: linear-gradient(135deg, #effff5, #edf5ff);
 }
@@ -70,10 +53,9 @@ st.markdown("""
 
 div[data-testid="stMetric"] {
     background: white;
-    padding: 20px;
+    padding: 18px;
     border-radius: 15px;
     border: 1px solid #d9eee2;
-    box-shadow: 0 3px 12px rgba(0,0,0,0.05);
 }
 
 div.stButton > button {
@@ -85,17 +67,9 @@ div.stButton > button {
     padding: 10px 20px;
 }
 
-div.stButton > button:hover {
-    background: #056b50;
-    color: white;
-}
-
-.result-card {
-    background: white;
-    padding: 18px;
-    border-radius: 14px;
-    border: 1px solid #d8eee1;
-    margin-bottom: 12px;
+.section-heading {
+    color: #087f5b;
+    font-weight: 700;
 }
 
 .footer {
@@ -104,12 +78,6 @@ div.stButton > button:hover {
     padding: 20px;
     font-size: 13px;
 }
-
-.section-heading {
-    color: #087f5b;
-    font-weight: 700;
-}
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -120,6 +88,7 @@ div.stButton > button:hover {
 
 defaults = {
     "profile": [],
+    "health_conditions": [],
     "products": {},
     "last_result": None,
     "ocr_text": "",
@@ -134,7 +103,7 @@ for key, value in defaults.items():
 
 
 # --------------------------------------------------
-# ALLERGEN DISPLAY NAMES
+# ALLERGEN NAMES
 # --------------------------------------------------
 
 ALLERGEN_NAMES = {
@@ -142,7 +111,7 @@ ALLERGEN_NAMES = {
     "peanuts": "Peanuts",
     "tree_nuts": "Tree Nuts",
     "soy": "Soy",
-    "wheat": "Wheat",
+    "wheat": "Wheat / Gluten",
     "eggs": "Eggs",
     "fish": "Fish",
     "shellfish": "Shellfish",
@@ -158,8 +127,6 @@ def display_name(allergen):
 
 
 def display_list(items):
-    """Display a list of allergen or warning terms."""
-
     if items:
         for item in items:
             st.write("• " + display_name(item))
@@ -168,7 +135,7 @@ def display_list(items):
 
 
 # --------------------------------------------------
-# IMAGE OCR
+# OCR ENGINE
 # --------------------------------------------------
 
 def perform_ocr(image):
@@ -184,75 +151,65 @@ def perform_ocr(image):
 # FOOD LABEL ANALYSIS
 # --------------------------------------------------
 
-
 def analyze_food_label(text, product_name):
 
     from modules.hybrid_analyzer import analyze_label
 
     cleaned_text = clean_text(text)
 
-    # Run the advanced hybrid analysis
-    analysis = analyze_label(
+    # Hybrid allergen analysis
+    allergen_analysis = analyze_label(
         text,
         st.session_state.profile
     )
 
-    # Keep the old evidence format for compatibility
+    # Nutrition extraction
+    nutrition = extract_nutrition(text)
+
+    # Health-condition screening
+    health_screening = analyze_health_conditions(
+        nutrition,
+        st.session_state.health_conditions
+    )
+
+    # Keep compatibility with existing evidence display
     evidence = {
         allergen: details["matched_terms"]
-        for allergen, details in analysis["evidence"].items()
+        for allergen, details
+        in allergen_analysis["evidence"].items()
     }
 
     result = {
         "id": str(uuid.uuid4())[:8],
         "product": product_name,
-        "ingredients": analysis["ingredients"],
-        "allergens": analysis["allergens"],
+
+        "ingredients": allergen_analysis["ingredients"],
+
+        "allergens": allergen_analysis["allergens"],
+
         "evidence": evidence,
-        "hybrid_evidence": analysis["evidence"],
-        "personal_risks": analysis["personal_risks"],
-        "screening": analysis["screening"],
-        "direct": analysis["direct"],
-        "precautionary": analysis["precautionary"],
+
+        "hybrid_evidence": allergen_analysis["evidence"],
+
+        "personal_risks": allergen_analysis["personal_risks"],
+
+        "screening": allergen_analysis["screening"],
+
+        "direct": allergen_analysis["direct"],
+
+        "precautionary": allergen_analysis["precautionary"],
+
+        "nutrition": nutrition,
+
+        "health_screening": health_screening,
+
+        "selected_health_conditions":
+            st.session_state.health_conditions.copy(),
+
         "ocr_text": text,
+
         "cleaned_text": cleaned_text,
-        "date": datetime.now().strftime("%Y-%m-%d %H:%M")
-    }
 
-    return result
-
-    cleaned_text = clean_text(text)
-
-    ingredients = extract_ingredients(text)
-
-    allergens = detect_allergens(text)
-
-    evidence = get_allergen_evidence(text)
-
-    profile = create_profile(
-        st.session_state.profile
-    )
-
-    personal_risks = check_personal_risk(
-        allergens,
-        profile
-    )
-
-    direct = extract_contains_statements(text)
-
-    precautionary = extract_precautionary_statements(text)
-
-    result = {
-        "id": str(uuid.uuid4())[:8],
-        "product": product_name,
-        "ingredients": ingredients,
-        "allergens": allergens,
-        "evidence": evidence,
-        "personal_risks": personal_risks,
-        "direct": direct,
-        "precautionary": precautionary,
-        "ocr_text": text,
-        "cleaned_text": cleaned_text,
         "date": datetime.now().strftime("%Y-%m-%d %H:%M")
     }
 
@@ -275,7 +232,6 @@ def save_analysis(result):
         result["product"] + " (" + result["id"] + ")"
     )
 
-    # Store all information required for comparison
     st.session_state.products[product_key] = {
         "product_name": result["product"],
         "allergens": result["allergens"],
@@ -292,91 +248,105 @@ def save_analysis(result):
 
 
 # --------------------------------------------------
-# DISPLAY ANALYSIS RESULTS
+# DISPLAY ALLERGEN RESULTS
 # --------------------------------------------------
 
-
-def display_results(result):
-
-    allergen_names = {
-        "milk": "Milk",
-        "peanuts": "Peanuts",
-        "tree_nuts": "Tree Nuts",
-        "soy": "Soy",
-        "wheat": "Wheat / Gluten",
-        "eggs": "Eggs",
-        "fish": "Fish",
-        "shellfish": "Shellfish",
-        "sesame": "Sesame"
-    }
-
-    st.subheader("🧠 Recognized Label Text")
-    st.text_area(
-        "OCR extracted text",
-        value=result.get("ocr_text", ""),
-        height=150,
-        disabled=True
-    )
+def display_allergen_results(result):
 
     st.subheader("🥗 Extracted Ingredients")
+
     ingredients = result.get("ingredients", [])
 
     if ingredients:
         st.write(", ".join(ingredients))
     else:
-        st.warning("No ingredients could be extracted. Please check the OCR text.")
+        st.warning(
+            "No ingredients could be extracted. "
+            "Check the recognized text."
+        )
 
     st.subheader("⚠️ Allergen Detection")
+
     allergens = result.get("allergens", [])
 
     if allergens:
+
         for allergen in allergens:
-            name = allergen_names.get(allergen, allergen.replace("_", " ").title())
-            st.warning(f"Detected: {name}")
 
-            hybrid_evidence = result.get("hybrid_evidence", {})
-            details = hybrid_evidence.get(allergen, {})
+            st.warning(f"Detected: {display_name(allergen)}")
 
-            old_evidence = result.get("evidence", {})
+            details = result.get(
+                "hybrid_evidence", {}
+            ).get(allergen, {})
+
             matched_terms = details.get(
                 "matched_terms",
-                old_evidence.get(allergen, [])
+                result.get("evidence", {}).get(allergen, [])
             )
 
             if matched_terms:
-                st.write("**Matched terms:**", ", ".join(matched_terms))
+                st.write(
+                    "**Matched terms:**",
+                    ", ".join(matched_terms)
+                )
 
             methods = details.get("methods", [])
+
             if methods:
-                st.caption("Detection method: " + ", ".join(methods))
+                st.caption(
+                    "Detection method: " + ", ".join(methods)
+                )
 
             if details.get("direct_contains"):
-                st.info("This allergen appears in a direct Contains declaration.")
+                st.info(
+                    "This allergen appears in a direct Contains declaration."
+                )
 
             if details.get("precautionary_warning"):
-                st.info("This allergen appears in a precautionary warning.")
+                st.info(
+                    "This allergen appears in a precautionary warning."
+                )
 
     else:
-        st.success("No matching allergens were detected in the scanned text.")
+        st.success(
+            "No matching allergens were detected in the scanned text."
+        )
 
-    st.subheader("👤 Personalized Risk Screening")
+    st.subheader("👤 Personalized Allergen Screening")
+
     personal_risks = result.get("personal_risks", [])
+
     screening = result.get("screening", {})
 
     if personal_risks:
+
         for allergen in personal_risks:
-            name = allergen_names.get(allergen, allergen.replace("_", " ").title())
+
+            st.error(
+                "Your allergen profile matches: "
+                + display_name(allergen)
+            )
+
             details = screening.get(allergen, {})
 
-            st.error(f"Your allergen profile matches: {name}")
-
             if details:
-                st.write("**Screening result:**", details.get("level", "Detected match"))
-                st.write("**Reason:**", details.get("reason", "A matching allergen was detected."))
+                st.write(
+                    "**Screening result:**",
+                    details.get("level", "Detected match")
+                )
+
+                st.write(
+                    "**Reason:**",
+                    details.get("reason", "")
+                )
+
     else:
-        st.success("No matches were found for your selected allergen profile.")
+        st.success(
+            "No detected allergens matched your selected profile."
+        )
 
     st.subheader("📌 Direct Contains Statements")
+
     direct = result.get("direct", [])
 
     if direct:
@@ -386,6 +356,7 @@ def display_results(result):
         st.write("No direct Contains statement was identified.")
 
     st.subheader("⚠️ Precautionary Statements")
+
     precautionary = result.get("precautionary", [])
 
     if precautionary:
@@ -394,106 +365,159 @@ def display_results(result):
     else:
         st.write("No precautionary statement was identified.")
 
-    st.info(
-        "This application provides informational food-label screening. "
-        "OCR and keyword matching may miss ingredients or produce incorrect matches. "
-        "Always verify the original packaging and consult a qualified professional "
-        "about allergy-related decisions."
-    )
 
+# --------------------------------------------------
+# DISPLAY NUTRITION RESULTS
+# --------------------------------------------------
+
+def display_nutrition_results(result):
 
     st.markdown("---")
 
-    st.subheader("🧠 Recognized Label Text")
+    st.subheader("🧪 Nutrition Intelligence")
 
-    st.text_area(
-        "Recognized text",
-        value=result["ocr_text"],
-        height=150,
-        disabled=True,
-        key="result_ocr_" + result["id"]
-    )
+    nutrition = result.get("nutrition", {})
 
-    st.subheader("🥬 Extracted Ingredients")
+    if nutrition:
 
-    if result["ingredients"]:
+        st.success(
+            f"Detected {len(nutrition)} nutritional values."
+        )
 
-        for ingredient in result["ingredients"]:
-            st.markdown(f"• {ingredient}")
+        nutrition_rows = []
+
+        for nutrient, details in nutrition.items():
+
+            nutrition_rows.append({
+                "Nutrient": nutrient,
+                "Value": details.get("value"),
+                "Unit": details.get("unit")
+            })
+
+        nutrition_df = pd.DataFrame(nutrition_rows)
+
+        st.dataframe(
+            nutrition_df,
+            use_container_width=True,
+            hide_index=True
+        )
+
+        # Nutrient chart
+        numeric_nutrients = {
+            name: details["value"]
+            for name, details in nutrition.items()
+            if isinstance(details.get("value"), (int, float))
+        }
+
+        if numeric_nutrients:
+            st.subheader("📊 Nutritional Values Chart")
+
+            chart_df = pd.DataFrame(
+                list(numeric_nutrients.items()),
+                columns=["Nutrient", "Value"]
+            ).set_index("Nutrient")
+
+            st.bar_chart(chart_df)
 
     else:
 
         st.warning(
-            "No ingredients were extracted. "
-            "Check the OCR text and ingredient heading."
+            "No nutritional values were recognized. "
+            "Try a clearer image of the nutrition facts table."
         )
 
-    st.subheader("⚠️ Allergen Detection")
+    st.markdown("---")
 
-    if result["allergens"]:
+    st.subheader("🏥 Health Condition-Based Screening")
 
-        for allergen in result["allergens"]:
+    conditions = result.get(
+        "selected_health_conditions", []
+    )
 
-            name = display_name(allergen)
+    health_screening = result.get(
+        "health_screening", {}
+    )
 
-            st.markdown(f"**🔴 {name}**")
-
-            matched = result["evidence"].get(
-                allergen,
-                []
-            )
-
-            if matched:
-                st.write(
-                    "Matched terms: " + ", ".join(matched)
-                )
-
-    else:
-
-        st.success(
-            "No matching allergen terms were identified "
-            "in the recognized text."
-        )
-
-    st.subheader("👤 Personalized Risk Screening")
-
-    if result["personal_risks"]:
-
-        for allergen in result["personal_risks"]:
-
-            st.error(
-                f"Personal Profile Match: {display_name(allergen)}"
-            )
-
-    else:
+    if not conditions:
 
         st.info(
-            "No detected allergens matched your selected profile."
+            "No health screening preferences selected. "
+            "You can select them in the Allergen Profile section."
         )
 
-    st.subheader("🔴 Direct Contains Statements")
-
-    if result["direct"]:
-
-        for statement in result["direct"]:
-            st.markdown(f"• {statement}")
-
     else:
-        st.write("No direct contains statement identified.")
 
-    st.subheader("🟠 Precautionary Statements")
+        for condition in conditions:
 
-    if result["precautionary"]:
+            with st.expander(
+                "🔎 " + condition,
+                expanded=True
+            ):
 
-        for statement in result["precautionary"]:
-            st.markdown(f"• {statement}")
+                details = health_screening.get(
+                    condition, {}
+                )
 
-    else:
-        st.write("No precautionary statement identified.")
+                if "message" in details:
+
+                    st.warning(details["message"])
+
+                elif details:
+
+                    st.write(
+                        "Relevant nutritional information found:"
+                    )
+
+                    for nutrient, value in details.items():
+
+                        st.write(
+                            f"**{nutrient}:** "
+                            f"{value['value']} {value['unit']}"
+                        )
+
+                else:
+
+                    st.info(
+                        "No relevant nutrient information was found."
+                    )
 
     st.caption(
-        "This is a keyword-based screening result, "
-        "not a guarantee that a product is allergen-free."
+        "This feature highlights nutrients relevant to selected "
+        "health conditions. It does not diagnose disease or "
+        "determine whether a food is medically suitable. "
+        "Nutrient units, serving sizes and the original label "
+        "must be checked before interpreting the values."
+    )
+
+
+# --------------------------------------------------
+# DISPLAY COMPLETE RESULTS
+# --------------------------------------------------
+
+def display_results(result):
+
+    st.subheader("🧠 Recognized Label Text")
+
+    st.text_area(
+        "OCR extracted text",
+        value=result.get("ocr_text", ""),
+        height=150,
+        disabled=True,
+        key="display_ocr_" + result["id"]
+    )
+
+    display_allergen_results(result)
+
+    display_nutrition_results(result)
+
+    st.markdown("---")
+
+    st.info(
+        "Smart FoodGuard AI provides informational food-label "
+        "screening. OCR and keyword matching may miss information "
+        "or produce incorrect matches. Always verify the original "
+        "packaging and consult a qualified professional about "
+        "allergy or medical decisions."
     )
 
 
@@ -504,7 +528,7 @@ def display_results(result):
 st.sidebar.markdown("# 🥗 FoodGuard AI")
 
 st.sidebar.caption(
-    "Intelligent Food Safety Assistant"
+    "Intelligent Food Safety and Nutrition Assistant"
 )
 
 page = st.sidebar.radio(
@@ -522,8 +546,8 @@ page = st.sidebar.radio(
 st.sidebar.markdown("---")
 
 st.sidebar.info(
-    "Analyze food labels, identify possible allergens "
-    "and compare scanned products."
+    "Scan food labels, identify possible allergens "
+    "and examine nutritional information."
 )
 
 
@@ -540,8 +564,8 @@ if page == "Dashboard":
 
     st.markdown(
         "<div class='sub-title'>"
-        "Intelligent Food Ingredient Analysis and "
-        "Personalized Allergen Risk Screening"
+        "Intelligent Food Ingredient Analysis, "
+        "Nutrition Detection and Personalized Screening"
         "</div>",
         unsafe_allow_html=True
     )
@@ -553,10 +577,7 @@ if page == "Dashboard":
 
     col1, col2, col3 = st.columns(3)
 
-    col1.metric(
-        "📸 Total Scans",
-        len(history)
-    )
+    col1.metric("📸 Total Scans", len(history))
 
     col2.metric(
         "⚠️ Saved Allergens",
@@ -573,9 +594,10 @@ if page == "Dashboard":
     st.subheader("✨ Welcome to Smart FoodGuard AI")
 
     st.write(
-        "Smart FoodGuard AI is a food label analysis "
-        "application that uses Optical Character Recognition "
-        "and keyword-based allergen matching."
+        "Smart FoodGuard AI is an intelligent food label "
+        "analysis application. It uses OCR, hybrid allergen "
+        "matching and nutritional information extraction "
+        "to help users understand food labels."
     )
 
     col1, col2 = st.columns(2)
@@ -590,24 +612,24 @@ if page == "Dashboard":
     with col2:
         st.markdown("### ⚠️ Allergen Detection")
         st.write(
-            "Identify possible allergens such as milk, "
-            "peanuts, soy, wheat and eggs."
+            "Identify possible allergens using "
+            "ingredient names and synonyms."
         )
 
     col1, col2 = st.columns(2)
 
     with col1:
-        st.markdown("### 👤 Personal Profile")
+        st.markdown("### 🧪 Nutrition Intelligence")
         st.write(
-            "Select allergens to screen against "
-            "during product analysis."
+            "Extract potassium, calcium, sodium, "
+            "iron, sugar, protein and other nutrients."
         )
 
     with col2:
-        st.markdown("### 🔍 Product Comparison")
+        st.markdown("### 🏥 Health Screening")
         st.write(
-            "Compare detected allergens, direct declarations "
-            "and precautionary warnings between products."
+            "Highlight nutritional information relevant "
+            "to selected health conditions."
         )
 
     st.markdown("---")
@@ -629,12 +651,6 @@ if page == "Dashboard":
         st.info(
             "No scans available. Start by scanning a food label."
         )
-
-    st.warning(
-        "FoodGuard AI is an informational screening assistant. "
-        "OCR errors and incomplete labels can cause missed "
-        "or incorrect allergen matches."
-    )
 
 
 # --------------------------------------------------
@@ -689,7 +705,7 @@ elif page == "AI Food Scanner":
             ):
 
                 with st.spinner(
-                    "Reading food label using EasyOCR..."
+                    "Analyzing food label using OCR and hybrid AI..."
                 ):
 
                     extracted_text = perform_ocr(image)
@@ -703,7 +719,7 @@ elif page == "AI Food Scanner":
 
                     save_analysis(result)
 
-                    st.session_state["corrected_ocr_text"] = extracted_text
+                    st.session_state.corrected_ocr_text = extracted_text
 
                     st.success(
                         "Food label analysis completed!"
@@ -731,8 +747,6 @@ elif page == "AI Food Scanner":
         )
 
     st.markdown("---")
-
-    # OCR TEXT CORRECTION
 
     st.subheader("✏️ Correct OCR Text Manually")
 
@@ -769,7 +783,7 @@ elif page == "AI Food Scanner":
             save_analysis(result)
 
             st.success(
-                "Corrected text analyzed and saved successfully!"
+                "Corrected text analyzed successfully!"
             )
 
             st.rerun()
@@ -780,32 +794,49 @@ elif page == "AI Food Scanner":
                 "Please enter some label text first."
             )
 
-    st.caption(
-        "Always verify recognized text against the original packaging."
-    )
-
 
 # --------------------------------------------------
-# ALLERGEN PROFILE
+# ALLERGEN AND HEALTH PROFILE
 # --------------------------------------------------
 
 elif page == "Allergen Profile":
 
-    st.title("👤 Personal Allergen Profile")
+    st.title("👤 Personal Health and Allergen Profile")
+
+    st.subheader("⚠️ Allergen Preferences")
 
     st.write(
-        "Select the allergens you want FoodGuard AI "
-        "to screen for during product analysis."
+        "Select allergens you want the application "
+        "to screen for."
     )
-
-    options = list(ALLERGEN_NAMES.keys())
 
     selected = st.multiselect(
         "Select your allergens",
-        options=options,
+        options=list(ALLERGEN_NAMES.keys()),
         default=st.session_state.profile,
         format_func=display_name,
         key="profile_selection"
+    )
+
+    st.markdown("---")
+
+    st.subheader("🏥 Health Screening Preferences")
+
+    st.write(
+        "Select health conditions to view relevant "
+        "nutritional information from food labels."
+    )
+
+    selected_conditions = st.multiselect(
+        "Select health screening preferences",
+        [
+            "Diabetes",
+            "Hypertension",
+            "Kidney Disease",
+            "Bone Health"
+        ],
+        default=st.session_state.health_conditions,
+        key="health_condition_selection"
     )
 
     if st.button(
@@ -815,24 +846,33 @@ elif page == "Allergen Profile":
 
         st.session_state.profile = selected
 
+        st.session_state.health_conditions = selected_conditions
+
         st.success(
-            "Your allergen profile has been saved!"
+            "Your allergen and health screening preferences have been saved!"
         )
 
     st.markdown("---")
 
-    st.subheader("Your Saved Profile")
+    st.subheader("Your Saved Allergen Profile")
 
     if st.session_state.profile:
 
         for allergen in st.session_state.profile:
-            st.markdown(f"⚠️ {display_name(allergen)}")
+            st.write("⚠️ " + display_name(allergen))
 
     else:
+        st.info("No allergens selected.")
 
-        st.info(
-            "No allergens selected yet."
-        )
+    st.subheader("Your Saved Health Preferences")
+
+    if st.session_state.health_conditions:
+
+        for condition in st.session_state.health_conditions:
+            st.write("🏥 " + condition)
+
+    else:
+        st.info("No health screening preferences selected.")
 
 
 # --------------------------------------------------
@@ -845,7 +885,7 @@ elif page == "Product Comparison":
 
     st.write(
         "Compare two scanned products using detected allergens, "
-        "direct contains statements and precautionary warnings."
+        "direct declarations and precautionary warnings."
     )
 
     products = st.session_state.products
@@ -898,8 +938,6 @@ elif page == "Product Comparison":
                     products[first],
                     products[second]
                 )
-
-                st.markdown("---")
 
                 st.subheader("📊 Product Overview")
 
@@ -961,7 +999,7 @@ elif page == "Product Comparison":
 
                 st.markdown("---")
 
-                st.subheader("🔴 Direct Contains Statement Comparison")
+                st.subheader("🔴 Contains Statement Comparison")
 
                 col1, col2 = st.columns(2)
 
@@ -1037,40 +1075,10 @@ elif page == "Product Comparison":
                         comparison["Personal Risks Only in Product 2"]
                     )
 
-                st.markdown("---")
-
-                st.subheader("📋 Comparison Summary")
-
-                summary = {
-                    "Comparison Category": [
-                        "Common Allergens",
-                        "Unique Allergens in Product 1",
-                        "Unique Allergens in Product 2",
-                        "Common Contains Statements",
-                        "Common Precautionary Warnings",
-                        "Common Personal Risks"
-                    ],
-                    "Results": [
-                        ", ".join(comparison["Common Allergens"]) or "None identified",
-                        ", ".join(comparison["Unique to Product 1"]) or "None identified",
-                        ", ".join(comparison["Unique to Product 2"]) or "None identified",
-                        ", ".join(comparison["Common Contains Statements"]) or "None identified",
-                        ", ".join(comparison["Common Precautionary Warnings"]) or "None identified",
-                        ", ".join(comparison["Common Personal Risks"]) or "None identified"
-                    ]
-                }
-
-                st.dataframe(
-                    pd.DataFrame(summary),
-                    use_container_width=True,
-                    hide_index=True
-                )
-
                 st.warning(
-                    "Comparison results are based on OCR text and "
-                    "keyword matching. Fewer detected matches do not "
-                    "mean a product is safer. Always verify the original "
-                    "packaging and consult the manufacturer when needed."
+                    "Comparison results are based on OCR and keyword "
+                    "matching. Fewer detected matches do not mean a "
+                    "product is safer. Verify the original packaging."
                 )
 
 
@@ -1121,8 +1129,8 @@ elif page == "About Project":
 
     st.write(
         "Smart FoodGuard AI is an intelligent food label "
-        "analysis system designed to help users understand "
-        "ingredient lists and identify possible allergens."
+        "analysis system designed to identify possible allergens "
+        "and extract nutritional information from food packets."
     )
 
     st.subheader("🚀 Technologies Used")
@@ -1130,26 +1138,44 @@ elif page == "About Project":
     technologies = [
         "Python",
         "Streamlit",
-        "EasyOCR",
+        "Tesseract OCR",
         "OpenCV",
         "Pandas",
         "NumPy",
+        "RapidFuzz",
+        "Regular Expressions",
         "JSON"
     ]
 
     for technology in technologies:
-        st.markdown(f"• {technology}")
+        st.write("• " + technology)
 
     st.subheader("⚙️ Main Modules")
 
     modules = {
-        "OCR Engine": "Extracts text from food label images.",
-        "Image Preprocessing": "Improves image quality before OCR.",
-        "Text Cleaning": "Normalizes recognized label text.",
-        "Allergen Detector": "Matches possible allergen terms.",
-        "Personal Profile": "Checks detected allergens against selected profiles.",
-        "Product Comparison": "Compares allergens, declarations, warnings and personal risks.",
-        "Scan History": "Stores previous scan results."
+        "OCR Engine":
+            "Extracts text from food label images.",
+
+        "Image Preprocessing":
+            "Improves image quality before OCR.",
+
+        "Hybrid Allergen Analyzer":
+            "Uses allergen synonyms, exact matching and fuzzy OCR matching.",
+
+        "Nutrition Analyzer":
+            "Extracts nutritional values such as sodium, potassium, calcium and iron.",
+
+        "Health Screening":
+            "Highlights nutrients relevant to selected health conditions.",
+
+        "Personal Profile":
+            "Checks detected allergens against selected user preferences.",
+
+        "Product Comparison":
+            "Compares allergens, declarations and warnings.",
+
+        "Scan History":
+            "Stores previous scan records."
     }
 
     for name, description in modules.items():
@@ -1162,12 +1188,11 @@ elif page == "About Project":
     st.subheader("📌 Project Disclaimer")
 
     st.warning(
-        "This application is an informational screening assistant "
-        "and is not a medical or food-safety certification system. "
-        "OCR can misread text, and allergen matching may produce "
-        "false positives or false negatives. Always verify the "
-        "complete original packaging and contact the manufacturer "
-        "when allergen information is unclear."
+        "This application is an informational food-label screening "
+        "assistant. It does not diagnose diseases or replace medical "
+        "advice. OCR can misread text, and allergen or nutrition "
+        "matching may produce incorrect results. Always verify "
+        "the original packaging and consult qualified professionals."
     )
 
 
@@ -1181,8 +1206,8 @@ st.markdown(
     """
     <div class="footer">
         🥗 <b>Smart FoodGuard AI</b><br>
-        Intelligent Food Ingredient Analysis and
-        Personalized Allergen Risk Screening<br>
+        Intelligent Food Ingredient Analysis, Nutrition Detection
+        and Personalized Screening<br>
         AI & ML Mini Project
     </div>
     """,
