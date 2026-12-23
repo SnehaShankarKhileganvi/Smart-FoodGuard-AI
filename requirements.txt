@@ -13,3 +13,4 @@ joblib
 matplotlib
 seaborn
 requests
+pyarrow==18.1.0
