@@ -4,7 +4,10 @@ import pandas as pd
 import uuid
 from datetime import datetime
 from PIL import Image
-
+from modules.nutrition_analyzer import (
+    extract_nutrition,
+    analyze_health_conditions
+)
 # OCR module will be loaded only when required
 from modules.text_cleaner import (
     clean_text,
