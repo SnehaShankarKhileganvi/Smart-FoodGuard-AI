@@ -170,8 +170,8 @@ def display_list(items):
 
 def perform_ocr(image):
     try:
+        from modules.ocr_engine import extract_text
         return extract_text(image)
-
     except Exception as error:
         st.error(f"OCR Error: {error}")
         return ""
