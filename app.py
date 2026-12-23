@@ -292,7 +292,112 @@ def save_analysis(result):
 # DISPLAY ANALYSIS RESULTS
 # --------------------------------------------------
 
+
 def display_results(result):
+
+    allergen_names = {
+        "milk": "Milk",
+        "peanuts": "Peanuts",
+        "tree_nuts": "Tree Nuts",
+        "soy": "Soy",
+        "wheat": "Wheat / Gluten",
+        "eggs": "Eggs",
+        "fish": "Fish",
+        "shellfish": "Shellfish",
+        "sesame": "Sesame"
+    }
+
+    st.subheader("🧠 Recognized Label Text")
+    st.text_area(
+        "OCR extracted text",
+        value=result.get("ocr_text", ""),
+        height=150,
+        disabled=True
+    )
+
+    st.subheader("🥗 Extracted Ingredients")
+    ingredients = result.get("ingredients", [])
+
+    if ingredients:
+        st.write(", ".join(ingredients))
+    else:
+        st.warning("No ingredients could be extracted. Please check the OCR text.")
+
+    st.subheader("⚠️ Allergen Detection")
+    allergens = result.get("allergens", [])
+
+    if allergens:
+        for allergen in allergens:
+            name = allergen_names.get(allergen, allergen.replace("_", " ").title())
+            st.warning(f"Detected: {name}")
+
+            hybrid_evidence = result.get("hybrid_evidence", {})
+            details = hybrid_evidence.get(allergen, {})
+
+            old_evidence = result.get("evidence", {})
+            matched_terms = details.get(
+                "matched_terms",
+                old_evidence.get(allergen, [])
+            )
+
+            if matched_terms:
+                st.write("**Matched terms:**", ", ".join(matched_terms))
+
+            methods = details.get("methods", [])
+            if methods:
+                st.caption("Detection method: " + ", ".join(methods))
+
+            if details.get("direct_contains"):
+                st.info("This allergen appears in a direct Contains declaration.")
+
+            if details.get("precautionary_warning"):
+                st.info("This allergen appears in a precautionary warning.")
+
+    else:
+        st.success("No matching allergens were detected in the scanned text.")
+
+    st.subheader("👤 Personalized Risk Screening")
+    personal_risks = result.get("personal_risks", [])
+    screening = result.get("screening", {})
+
+    if personal_risks:
+        for allergen in personal_risks:
+            name = allergen_names.get(allergen, allergen.replace("_", " ").title())
+            details = screening.get(allergen, {})
+
+            st.error(f"Your allergen profile matches: {name}")
+
+            if details:
+                st.write("**Screening result:**", details.get("level", "Detected match"))
+                st.write("**Reason:**", details.get("reason", "A matching allergen was detected."))
+    else:
+        st.success("No matches were found for your selected allergen profile.")
+
+    st.subheader("📌 Direct Contains Statements")
+    direct = result.get("direct", [])
+
+    if direct:
+        for statement in direct:
+            st.write("•", statement)
+    else:
+        st.write("No direct Contains statement was identified.")
+
+    st.subheader("⚠️ Precautionary Statements")
+    precautionary = result.get("precautionary", [])
+
+    if precautionary:
+        for statement in precautionary:
+            st.write("•", statement)
+    else:
+        st.write("No precautionary statement was identified.")
+
+    st.info(
+        "This application provides informational food-label screening. "
+        "OCR and keyword matching may miss ingredients or produce incorrect matches. "
+        "Always verify the original packaging and consult a qualified professional "
+        "about allergy-related decisions."
+    )
+
 
     st.markdown("---")
 
