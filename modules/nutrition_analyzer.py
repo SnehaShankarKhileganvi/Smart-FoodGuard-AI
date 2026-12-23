@@ -2,76 +2,124 @@
 import re
 
 NUTRIENTS = {
-    "Energy": ["energy", "calories"],
-    "Total Fat": ["total fat", "fat"],
-    "Saturated Fat": ["saturated fat"],
-    "Trans Fat": ["trans fat"],
-    "Carbohydrates": ["total carbohydrate", "carbohydrate", "carbs"],
-    "Sugar": ["total sugars", "total sugar", "sugar"],
-    "Added Sugar": ["added sugars", "added sugar"],
-    "Protein": ["protein"],
-    "Dietary Fibre": ["dietary fibre", "dietary fiber", "fibre", "fiber"],
-    "Sodium": ["sodium"],
-    "Potassium": ["potassium"],
-    "Calcium": ["calcium"],
-    "Iron": ["iron"],
-    "Phosphorus": ["phosphorus"]
+    "energy": ["energy", "calories"],
+    "carbohydrates": ["total carbohydrates", "total carbohydrate", "carbohydrates", "carbohydrate"],
+    "sugar": ["total sugars", "added sugars", "sugars", "sugar"],
+    "protein": ["protein"],
+    "total_fat": ["total fat"],
+    "saturated_fat": ["saturated fat"],
+    "trans_fat": ["trans fat"],
+    "sodium": ["sodium"],
+    "salt": ["salt"],
+    "potassium": ["potassium"],
+    "phosphorus": ["phosphorus"],
+    "calcium": ["calcium"],
+    "vitamin_d": ["vitamin d", "vitamin d3"],
+    "fiber": ["dietary fiber", "dietary fibre", "fiber", "fibre"]
 }
 
-UNITS = r"(?:mg|mcg|µg|g|kcal|kj)"
+HEALTH_FOCUS = {
+    "Diabetes": {
+        "nutrients": ["carbohydrates", "sugar", "fiber"],
+        "description": "Carbohydrates and sugars contribute to carbohydrate intake. Fiber is also useful nutrition information."
+    },
+    "Hypertension": {
+        "nutrients": ["sodium", "salt"],
+        "description": "Sodium and salt information can help users review their overall sodium intake."
+    },
+    "Kidney Disease": {
+        "nutrients": ["sodium", "potassium", "phosphorus"],
+        "description": "Sodium, potassium and phosphorus may be relevant to an individual's kidney-related dietary guidance."
+    },
+    "Bone Health": {
+        "nutrients": ["calcium", "vitamin_d", "protein"],
+        "description": "Calcium, vitamin D and protein are nutrients associated with bone health."
+    }
+}
+
 
 def extract_nutrition(text):
-    text = str(text).lower()
-    text = text.replace(",", " ")
 
     results = {}
+    lines = str(text).lower().splitlines()
 
     for nutrient, keywords in NUTRIENTS.items():
-        for keyword in keywords:
+
+        for line in lines:
+
+            matched_keyword = None
+
+            for keyword in keywords:
+                if re.search(r"\b" + re.escape(keyword) + r"\b", line):
+                    matched_keyword = keyword
+                    break
+
+            if not matched_keyword:
+                continue
+
             pattern = (
-                r"(?<![a-z])" + re.escape(keyword) +
-                r"(?![a-z])\s*[:\-]?\s*"
-                r"(\d+(?:\.\d+)?)\s*(" + UNITS + r")?"
+                r"\b" + re.escape(matched_keyword) +
+                r"\b\s*[:\-]?\s*"
+                r"(\d+(?:\.\d+)?)\s*"
+                r"(kcal|kj|mg|mcg|µg|ug|g)\b"
             )
 
-            match = re.search(pattern, text)
+            match = re.search(pattern, line)
 
             if match:
-                value = float(match.group(1))
-                unit = match.group(2) or "unit not detected"
-
                 results[nutrient] = {
-                    "value": value,
-                    "unit": unit
+                    "value": float(match.group(1)),
+                    "unit": match.group(2),
+                    "original_text": line.strip()
                 }
                 break
 
     return results
 
 
-def analyze_health_conditions(nutrition, selected_conditions):
-    warnings = {}
+def analyze_health_conditions(nutrition, condition):
 
-    rules = {
-        "Diabetes": ["Sugar", "Added Sugar", "Carbohydrates"],
-        "Hypertension": ["Sodium"],
-        "Kidney Disease": ["Potassium", "Sodium", "Phosphorus"],
-        "Bone Health": ["Calcium"]
-    }
-
-    for condition in selected_conditions:
-        relevant = rules.get(condition, [])
-        available = {
-            nutrient: nutrition[nutrient]
-            for nutrient in relevant
-            if nutrient in nutrition
+    if condition not in HEALTH_FOCUS:
+        return {
+            "condition": condition,
+            "nutrients": {},
+            "description": "Condition not supported."
         }
 
-        if available:
-            warnings[condition] = available
-        else:
-            warnings[condition] = {
-                "message": "Relevant nutrient information was not found on the label."
-            }
+    selected = HEALTH_FOCUS[condition]["nutrients"]
 
-    return warnings
+    analysis = {}
+
+    for nutrient in selected:
+
+        analysis[nutrient] = nutrition.get(
+            nutrient,
+            {
+                "value": None,
+                "unit": "",
+                "original_text": "Not found on recognized label"
+            }
+        )
+
+    return {
+        "condition": condition,
+        "nutrients": analysis,
+        "description": HEALTH_FOCUS[condition]["description"]
+    }
+
+
+def calculate_serving_values(nutrition, serving_multiplier):
+
+    scaled = {}
+
+    for nutrient, details in nutrition.items():
+
+        scaled[nutrient] = {
+            **details,
+            "value": round(
+                details["value"] * serving_multiplier,
+                2
+            )
+        }
+
+    return scaled
