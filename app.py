@@ -181,7 +181,42 @@ def perform_ocr(image):
 # FOOD LABEL ANALYSIS
 # --------------------------------------------------
 
+
 def analyze_food_label(text, product_name):
+
+    from modules.hybrid_analyzer import analyze_label
+
+    cleaned_text = clean_text(text)
+
+    # Run the advanced hybrid analysis
+    analysis = analyze_label(
+        text,
+        st.session_state.profile
+    )
+
+    # Keep the old evidence format for compatibility
+    evidence = {
+        allergen: details["matched_terms"]
+        for allergen, details in analysis["evidence"].items()
+    }
+
+    result = {
+        "id": str(uuid.uuid4())[:8],
+        "product": product_name,
+        "ingredients": analysis["ingredients"],
+        "allergens": analysis["allergens"],
+        "evidence": evidence,
+        "hybrid_evidence": analysis["evidence"],
+        "personal_risks": analysis["personal_risks"],
+        "screening": analysis["screening"],
+        "direct": analysis["direct"],
+        "precautionary": analysis["precautionary"],
+        "ocr_text": text,
+        "cleaned_text": cleaned_text,
+        "date": datetime.now().strftime("%Y-%m-%d %H:%M")
+    }
+
+    return result
 
     cleaned_text = clean_text(text)
 
