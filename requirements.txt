@@ -1,8 +1,13 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 streamlit
-opencv-python-headless
+torch==2.5.1+cpu
+torchvision==0.20.1+cpu
+easyocr==1.7.2
+opencv-python-headless==4.10.0.84
 pytesseract
 pandas
-numpy
+numpy<2
 Pillow
 rapidfuzz
 scikit-learn
@@ -10,4 +15,3 @@ joblib
 matplotlib
 seaborn
 requests
-easyocr
