@@ -1,0 +1,53 @@
+.main {
+    background: linear-gradient(135deg, #f5f8f2, #e8f4ec);
+}
+
+[data-testid="stSidebar"] {
+    background: linear-gradient(180deg, #123d2b, #176b49);
+}
+
+[data-testid="stSidebar"] * {
+    color: white !important;
+}
+
+h1 {
+    color: #146b45;
+    font-weight: 800;
+}
+
+h2, h3 {
+    color: #1c6044;
+}
+
+div.stButton > button {
+    background: linear-gradient(90deg, #159b65, #35bd82);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    padding: 10px 22px;
+    font-weight: bold;
+}
+
+div.stButton > button:hover {
+    background: #087a4b;
+    color: white;
+    border: none;
+}
+
+[data-testid="stMetric"] {
+    background: white;
+    padding: 20px;
+    border-radius: 15px;
+    box-shadow: 0 3px 12px rgba(0,0,0,0.07);
+}
+
+[data-testid="stFileUploader"] {
+    background: white;
+    padding: 15px;
+    border-radius: 15px;
+    border: 1px dashed #159b65;
+}
+
+.stAlert {
+    border-radius: 12px;
+}

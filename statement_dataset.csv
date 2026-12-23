@@ -1,0 +1,16 @@
+text,label
+"Contains milk and soy",CONTAINS
+"Contains wheat flour",CONTAINS
+"Ingredients include peanuts",CONTAINS
+"Made with egg powder",CONTAINS
+"Contains almond pieces",CONTAINS
+"May contain traces of peanuts",PRECAUTIONARY
+"May contain milk",PRECAUTIONARY
+"Manufactured in a facility that processes nuts",PRECAUTIONARY
+"Produced in a factory handling soy",PRECAUTIONARY
+"May contain traces of wheat",PRECAUTIONARY
+"Store in a cool dry place",OTHER
+"Best before the expiry date",OTHER
+"Keep away from direct sunlight",OTHER
+"Net weight 200 grams",OTHER
+"Serve immediately after opening",OTHER

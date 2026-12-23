@@ -1,0 +1,13 @@
+streamlit
+opencv-python-headless
+pytesseract
+pandas
+numpy
+Pillow
+rapidfuzz
+scikit-learn
+joblib
+matplotlib
+seaborn
+requests
+easyocr

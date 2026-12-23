@@ -1,0 +1,60 @@
+
+{
+    "milk": [
+        "milk",
+        "butter",
+        "cheese",
+        "cream",
+        "whey",
+        "casein",
+        "curd"
+    ],
+    "peanuts": [
+        "peanut",
+        "peanuts",
+        "groundnut",
+        "groundnuts",
+        "peanut oil"
+    ],
+    "tree_nuts": [
+        "almond",
+        "cashew",
+        "walnut",
+        "pistachio",
+        "hazelnut"
+    ],
+    "soy": [
+        "soy",
+        "soya",
+        "soybean",
+        "soy lecithin"
+    ],
+    "wheat": [
+        "wheat",
+        "wheat flour",
+        "semolina",
+        "gluten"
+    ],
+    "eggs": [
+        "egg",
+        "eggs",
+        "albumin",
+        "egg white",
+        "egg yolk"
+    ],
+    "fish": [
+        "fish",
+        "fish oil"
+    ],
+    "shellfish": [
+        "shrimp",
+        "prawn",
+        "crab",
+        "lobster"
+    ],
+    "sesame": [
+        "sesame",
+        "sesame seeds",
+        "tahini"
+    ]
+}
