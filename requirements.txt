@@ -11,3 +11,5 @@ joblib
 matplotlib
 seaborn
 requests
+pyarrow==19.0.1
+pandas==2.2.3
